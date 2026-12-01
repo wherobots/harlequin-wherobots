@@ -12,18 +12,36 @@ $ pip install harlequin-wherobots
 
 ## Usage
 
-Procure an API key from Wherobots, and start Harlequin with the
-required parameters:
+Procure an API key from Wherobots, export it as `WHEROBOTS_API_KEY`,
+and start Harlequin:
 
 ```
-$ harlequin -a wherobots --api-key <key>
+$ export WHEROBOTS_API_KEY=<key>
+$ harlequin -a wherobots
 ```
 
-Alternatively, you can use your session token:
+Alternatively, you can use your session token by exporting
+`WHEROBOTS_TOKEN` instead. If both are set, the token is used.
 
+You can also keep the key in a
+[Harlequin config file](https://harlequin.sh/docs/config-file) profile,
+under the `api_key` (or `token`) key. Make sure that file is only
+readable by you (`chmod 600`):
+
+```toml
+default_profile = "wherobots"
+
+[profiles.wherobots]
+adapter = "wherobots"
+api_key = "<key>"
 ```
-$ harlequin -a wherobots --token <token>
-```
+
+> [!WARNING]
+> Avoid passing your key with `--api-key` (or your token with `--token`):
+> other users of the same machine can read a running program's
+> command-line arguments. The adapter prints a warning when you do. If
+> a key has been passed on the command line of a shared machine, revoke
+> it and create a new one. Prefer keys with a short expiration.
 
 The Harlequin adapter for Wherobots will automatically start a Wherobots
 SQL session with your organization's default runtime and region. This
@@ -33,7 +51,7 @@ You can override the defaults with the `--runtime` and `--region` options,
 respectively:
 
 ```
-$ harlequin -a wherobots --api-key <key> --runtime MEDIUM --region AWS_US_WEST_2
+$ harlequin -a wherobots --runtime MEDIUM --region AWS_US_WEST_2
 ```
 
 > [!NOTE]
@@ -48,7 +66,7 @@ the driver to directly connect to it via its WebSocket URL (without
 protocol version):
 
 ```
-$ harlequin -a wherobots --api-key <key> --ws-url <session-url>
+$ harlequin -a wherobots --ws-url <session-url>
 ```
 
 You can also specify the base hostname of the Wherobots stack to
@@ -57,5 +75,5 @@ connects to `cloud.wherobots.com`, the official public Wherobots
 service.
 
 ```
-$ harlequin -a wherobots --api-key <key> [host]
+$ harlequin -a wherobots [host]
 ```

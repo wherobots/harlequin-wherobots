@@ -5,13 +5,19 @@ from wherobots.db.runtime import Runtime
 token = TextOption(
     name="token",
     short_decls=["-t"],
-    description="The token to use for authentication.",
+    description=(
+        "The token to use for authentication. Defaults to $WHEROBOTS_TOKEN, which is "
+        "preferred: other local users can see command-line arguments."
+    ),
 )
 
 api_key = TextOption(
     name="api-key",
     short_decls=["-k"],
-    description="The API key to use for authentication.",
+    description=(
+        "The API key to use for authentication. Defaults to $WHEROBOTS_API_KEY, which is "
+        "preferred: other local users can see command-line arguments."
+    ),
 )
 
 runtime = SelectOption(

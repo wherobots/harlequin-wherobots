@@ -3,7 +3,9 @@ from typing import Sequence
 
 import logging
 import os
+import sys
 
+import click
 import pandas.io.json
 import pyarrow
 import requests
@@ -17,6 +19,9 @@ from wherobots.db.constants import DEFAULT_ENDPOINT
 from wherobots.db.errors import DatabaseError
 
 from .cli_options import WHEROBOTS_ADAPTER_OPTIONS
+
+API_KEY_ENV_VAR = "WHEROBOTS_API_KEY"
+TOKEN_ENV_VAR = "WHEROBOTS_TOKEN"
 
 # Setup logging if requested
 _log_file = os.getenv("WHEROBOTS_HARLEQUIN_ADAPTER_LOG")
@@ -251,7 +256,8 @@ class HarlequinWherobotsAdapter(HarlequinAdapter):
     `conn_str` is expected to contain a single string, the base domain of the target Wherobots stack.
     This is typically "cloud.wherobots.com".
 
-    One of `token` or `api_key` must be provided.
+    One of `token` or `api_key` must be provided. When neither is given, they are read from the
+    WHEROBOTS_TOKEN and WHEROBOTS_API_KEY environment variables.
     If a known SQL session already exists, `ws_url` can be provided to establish a direct connection to it.
     """
 
@@ -267,12 +273,20 @@ class HarlequinWherobotsAdapter(HarlequinAdapter):
         region: str | None = None,
         ws_url: str | None = None,
     ) -> None:
+        if not token and not api_key:
+            token = os.getenv(TOKEN_ENV_VAR) or None
+            api_key = os.getenv(API_KEY_ENV_VAR) or None
+
         self.conn_str = conn_str
         self.token = token
         self.api_key = api_key
         self.runtime = runtime
         self.region = region
         self.ws_url = ws_url
+
+        self.credentials_warning = _command_line_credentials_warning()
+        if self.credentials_warning:
+            print(f"Warning: {self.credentials_warning}", file=sys.stderr)
 
     def connect(self) -> HarlequinConnection:
         """Establish a connection to the Wherobots.
@@ -295,7 +309,37 @@ class HarlequinWherobotsAdapter(HarlequinAdapter):
                 runtime=self.runtime,
                 region=self.region,
                 ws_url=self.ws_url,
+                init_message=self.credentials_warning,
             )
         except Exception as e:
             logging.exception(e)
             raise HarlequinConnectionError(f"Failed to connect to Wherobots: {e}") from e
+
+
+def _command_line_credentials_warning() -> str:
+    """Warn when a credential was typed on the command line.
+
+    Any local user can read a running process's arguments (e.g. with `ps`), so a key or token
+    passed as a flag is exposed for as long as Harlequin runs. Values from a config profile or
+    the environment are not, so only the command-line source is flagged.
+    """
+    ctx = click.get_current_context(silent=True)
+    if ctx is None:
+        return ""
+
+    flags = [
+        (flag, env_var)
+        for param, flag, env_var in (
+            ("api_key", "--api-key", API_KEY_ENV_VAR),
+            ("token", "--token", TOKEN_ENV_VAR),
+        )
+        if ctx.get_parameter_source(param) == click.core.ParameterSource.COMMANDLINE
+    ]
+    if not flags:
+        return ""
+
+    return " ".join(
+        f"{flag} on the command line is visible to other users of this machine; "
+        f"set {env_var} or use a Harlequin config profile instead."
+        for flag, env_var in flags
+    )
